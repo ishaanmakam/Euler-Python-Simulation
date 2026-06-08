@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Euler's Method — Interactive Simulator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-chtml.min.js"></script>
+<style>
+  :root {
+    --navy: #0f172a;
+    --navy-mid: #1e293b;
+    --navy-light: #334155;
+    --teal: #0ea5e9;
+    --teal2: #38bdf8;
+    --mint: #2dd4bf;
+    --orange: #fb923c;
+    --pink: #f472b6;
+    --white: #f8fafc;
+    --muted: #94a3b8;
+    --card: #1e293b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--navy);
+    color: var(--white);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    border-bottom: 3px solid var(--teal);
+    padding: 1.2rem 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    background: #141f2e;
+  }
+  header h1 { font-size: 1.5rem; font-weight: 700; color: var(--white); }
+  header .subtitle { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+  .badge {
+    background: var(--teal);
+    color: var(--navy);
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 99px;
+  }
+
+  main { display: grid; grid-template-columns: 320px 1fr; gap: 0; min-height: calc(100vh - 70px); }
+
+  /* LEFT PANEL */
+  .controls {
+    background: var(--navy-mid);
+    padding: 1.5rem;
+    border-right: 1px solid #334155;
+    overflow-y: auto;
+  }
+  .controls h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 1rem; }
+
+  .control-group { margin-bottom: 1.4rem; }
+  .control-group label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.88rem;
+    color: var(--white);
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+  }
+  .control-group label span {
+    background: var(--navy);
+    color: var(--teal2);
+    font-family: 'Courier New', monospace;
+    font-size: 0.88rem;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+    min-width: 48px;
+    text-align: center;
+  }
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--teal);
+    height: 6px;
+    cursor: pointer;
+  }
+
+  .formula-box {
+    background: #1e3a5f;
+    border: 1.5px solid var(--teal);
+    border-radius: 8px;
+    padding: 0.8rem 1rem;
+    margin-bottom: 1.4rem;
+    font-size: 0.92rem;
+    line-height: 1.7;
+  }
+  .formula-box .label { color: var(--teal2); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 0.3rem; }
+
+  .method-toggle {
+    display: flex;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1.5px solid var(--teal);
+    margin-bottom: 1.4rem;
+  }
+  .method-toggle button {
+    flex: 1;
+    padding: 0.55rem;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .method-toggle button.active { background: var(--teal); color: var(--navy); }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+    margin-bottom: 1.4rem;
+  }
+  .stat-card {
+    background: var(--navy);
+    border-radius: 8px;
+    padding: 0.7rem 0.8rem;
+    border-left: 3px solid var(--teal);
+  }
+  .stat-card.orange { border-left-color: var(--orange); }
+  .stat-card.mint   { border-left-color: var(--mint); }
+  .stat-card.pink   { border-left-color: var(--pink); }
+  .stat-card .val { font-size: 1.3rem; font-weight: 800; color: var(--white); font-family: 'Courier New', monospace; }
+  .stat-card .lbl { font-size: 0.7rem; color: var(--muted); margin-top: 1px; }
+
+  .accuracy-bar-wrap { margin-bottom: 1.4rem; }
+  .accuracy-bar-wrap .bar-label { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); margin-bottom: 0.3rem; }
+  .accuracy-bar { height: 10px; background: #334155; border-radius: 99px; overflow: hidden; }
+  .accuracy-fill { height: 100%; background: linear-gradient(90deg, var(--mint), var(--teal)); border-radius: 99px; transition: width 0.4s ease; }
+
+  /* RIGHT PANEL */
+  .viz { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.2rem; }
+
+  .tab-bar {
+    display: flex;
+    gap: 0.5rem;
+    border-bottom: 1px solid #334155;
+    padding-bottom: 0.6rem;
+  }
+  .tab-bar button {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 0.88rem;
+    font-weight: 600;
+    padding: 0.4rem 1rem;
+    cursor: pointer;
+    border-radius: 6px 6px 0 0;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+  }
+  .tab-bar button.active { color: var(--teal2); border-bottom-color: var(--teal2); }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .chart-wrap {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 1rem;
+    position: relative;
+  }
+  .chart-wrap canvas { width: 100% !important; }
+
+  /* Table */
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+  thead tr { background: var(--navy); }
+  thead th { padding: 0.6rem 0.8rem; color: var(--teal2); font-weight: 700; text-align: center; border-bottom: 1px solid var(--teal); font-family: 'Segoe UI', sans-serif; }
+  tbody tr { border-bottom: 1px solid #1e293b; transition: background 0.15s; }
+  tbody tr:hover { background: #1e3a5f22; }
+  tbody tr:nth-child(even) { background: #ffffff08; }
+  tbody tr.highlight-row { background: #fb923c18 !important; }
+  td { padding: 0.5rem 0.8rem; text-align: center; font-family: 'Courier New', monospace; color: var(--white); }
+  td.error-col { color: var(--orange); font-weight: 700; }
+  td.error-low { color: var(--mint); }
+
+  /* Error chart */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+  /* Walkthrough */
+  .walkthrough { background: var(--card); border-radius: 12px; padding: 1.2rem; }
+  .step-indicator { display: flex; gap: 0.5rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
+  .step-dot {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: #334155;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .step-dot.active { background: var(--teal); color: var(--navy); }
+  .step-dot.done { background: var(--mint); color: var(--navy); }
+  .step-content { min-height: 120px; }
+  .step-header { font-size: 1rem; font-weight: 700; color: var(--teal2); margin-bottom: 0.6rem; }
+  .step-body { color: var(--muted); font-size: 0.9rem; line-height: 1.6; }
+  .step-eq { background: #1e3a5f; border: 1px solid var(--teal); border-radius: 8px; padding: 0.7rem 1rem; margin: 0.7rem 0; font-family: 'Courier New', monospace; font-size: 1rem; color: var(--white); }
+  .wt-nav { display: flex; gap: 0.6rem; margin-top: 1rem; }
+  .wt-nav button {
+    background: var(--teal);
+    color: var(--navy);
+    border: none;
+    border-radius: 6px;
+    padding: 0.5rem 1.2rem;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 0.88rem;
+  }
+  .wt-nav button.secondary { background: #334155; color: var(--white); }
+
+  .insight-box {
+    background: #1a2a1a;
+    border: 1.5px solid var(--mint);
+    border-radius: 8px;
+    padding: 0.8rem 1rem;
+    font-size: 0.88rem;
+    color: var(--white);
+    margin-top: 0.8rem;
+    line-height: 1.6;
+  }
+  .insight-box strong { color: var(--mint); }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    .two-col { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Euler's Method — Interactive Simulator</h1>
+    <div class="subtitle">Explore how step size controls accuracy for dy/dx = x + y, y(0) = 1</div>
+  </div>
+  <span class="badge">Capstone Project</span>
+</header>
+
+<main>
+  <!-- CONTROLS -->
+  <aside class="controls">
+    <h2>⚙️ Parameters</h2>
+
+    <div class="formula-box">
+      <div class="label">ODE</div>
+      \( \dfrac{dy}{dx} = x + y \)
+    </div>
+
+    <div class="formula-box" style="border-color:var(--orange)">
+      <div class="label" style="color:var(--orange)">Euler Step</div>
+      \( y_{n+1} = y_n + h \cdot f(x_n, y_n) \)
+    </div>
+
+    <div class="control-group">
+      <label>Step size \(h\) <span id="hVal">0.20</span></label>
+      <input type="range" id="hSlider" min="0.02" max="0.5" step="0.02" value="0.2">
+    </div>
+
+    <div class="control-group">
+      <label>Solve until \(x =\) <span id="xEndVal">1.0</span></label>
+      <input type="range" id="xEndSlider" min="0.5" max="3.0" step="0.1" value="1.0">
+    </div>
+
+    <div class="control-group">
+      <label>Initial condition \(y(0) =\) <span id="y0Val">1.0</span></label>
+      <input type="range" id="y0Slider" min="0.1" max="3.0" step="0.1" value="1.0">
+    </div>
+
+    <h2 style="margin-bottom:0.7rem">🔀 Method</h2>
+    <div class="method-toggle">
+      <button id="btnEuler" class="active" onclick="setMethod('euler')">Euler</button>
+      <button id="btnHeun" onclick="setMethod('heun')">Heun (Modified)</button>
+      <button id="btnBoth" onclick="setMethod('both')">Both</button>
+    </div>
+
+    <h2 style="margin-bottom:0.7rem">📊 At x = x_end</h2>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="val" id="statEuler">—</div>
+        <div class="lbl">Euler y</div>
+      </div>
+      <div class="stat-card mint">
+        <div class="val" id="statActual">—</div>
+        <div class="lbl">Exact y</div>
+      </div>
+      <div class="stat-card orange">
+        <div class="val" id="statError">—</div>
+        <div class="lbl">Abs. Error</div>
+      </div>
+      <div class="stat-card pink">
+        <div class="val" id="statSteps">—</div>
+        <div class="lbl">Steps taken</div>
+      </div>
+    </div>
+
+    <div class="accuracy-bar-wrap">
+      <div class="bar-label"><span>Error magnitude</span><span id="pctLabel">—</span></div>
+      <div class="accuracy-bar"><div class="accuracy-fill" id="errorBar" style="width:0%"></div></div>
+    </div>
+
+    <div class="insight-box" id="insightBox">
+      Drag the <strong>step size slider</strong> to see how accuracy changes in real time!
+    </div>
+  </aside>
+
+  <!-- VIZ PANEL -->
+  <section class="viz">
+    <div class="tab-bar">
+      <button class="active" onclick="switchTab('plot')">📈 Plot</button>
+      <button onclick="switchTab('table')">📋 Table</button>
+      <button onclick="switchTab('error')">📉 Error Analysis</button>
+      <button onclick="switchTab('walkthrough')">🎓 Step-by-Step</button>
+    </div>
+
+    <!-- PLOT TAB -->
+    <div id="tab-plot" class="tab-content active">
+      <div class="chart-wrap">
+        <canvas id="mainChart" height="380"></canvas>
+      </div>
+    </div>
+
+    <!-- TABLE TAB -->
+    <div id="tab-table" class="tab-content">
+      <div class="table-scroll">
+        <table id="iterTable">
+          <thead>
+            <tr>
+              <th>n</th><th>xₙ</th><th>yₙ (Euler)</th>
+              <th>slope = f(xₙ,yₙ)</th><th>Exact y</th><th>Error</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ERROR ANALYSIS TAB -->
+    <div id="tab-error" class="tab-content">
+      <div class="two-col">
+        <div class="chart-wrap">
+          <canvas id="errorChart" height="300"></canvas>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="hErrorChart" height="300"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- WALKTHROUGH TAB -->
+    <div id="tab-walkthrough" class="tab-content">
+      <div class="walkthrough">
+        <div class="step-indicator" id="stepDots"></div>
+        <div class="step-content" id="stepContent"></div>
+        <div class="wt-nav">
+          <button class="secondary" onclick="prevStep()">← Back</button>
+          <button onclick="nextStep()">Next →</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ── State ─────────────────────────────────────────────────────
+let h = 0.2, xEnd = 1.0, y0 = 1.0, method = 'euler';
+let wtStep = 0;
+let mainChart, errorChart, hErrorChart;
+
+// ── Math ──────────────────────────────────────────────────────
+const f = (x, y) => x + y;
+const exact = (x, y0init) => {
+  // general: y = (y0init + x0 + 1)*e^(x-x0) - x - 1
+  // with x0=0: y = (y0init+1)*e^x - x - 1
+  return (y0init + 1) * Math.exp(x) - x - 1;
+};
+
+function eulerSteps(h, xEnd, y0) {
+  const pts = [{ x: 0, y: y0 }];
+  let x = 0, y = y0;
+  while (x < xEnd - 1e-9) {
+    const slope = f(x, y);
+    y = y + h * slope;
+    x = Math.round((x + h) * 1e10) / 1e10;
+    pts.push({ x, y, slope });
+  }
+  return pts;
+}
+
+function heunSteps(h, xEnd, y0) {
+  const pts = [{ x: 0, y: y0 }];
+  let x = 0, y = y0;
+  while (x < xEnd - 1e-9) {
+    const k1 = f(x, y);
+    const yPred = y + h * k1;
+    const xNext = Math.round((x + h) * 1e10) / 1e10;
+    const k2 = f(xNext, yPred);
+    y = y + (h / 2) * (k1 + k2);
+    x = xNext;
+    pts.push({ x, y });
+  }
+  return pts;
+}
+
+function exactCurve(xEnd, y0, npts = 200) {
+  const pts = [];
+  for (let i = 0; i <= npts; i++) {
+    const x = (xEnd * i) / npts;
+    pts.push({ x, y: exact(x, y0) });
+  }
+  return pts;
+}
+
+// ── Charts ────────────────────────────────────────────────────
+function initCharts() {
+  const ctx1 = document.getElementById('mainChart').getContext('2d');
+  mainChart = new Chart(ctx1, {
+    type: 'line',
+    data: { datasets: [] },
+    options: {
+      animation: false,
+      responsive: true,
+      plugins: {
+        legend: { labels: { color: '#94a3b8', font: { size: 12 } } },
+        title: { display: true, text: "Euler's Method vs Exact Solution", color: '#f8fafc', font: { size: 15, weight: 'bold' } }
+      },
+      scales: {
+        x: { type: 'linear', ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' }, title: { display: true, text: 'x', color: '#94a3b8' } },
+        y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' }, title: { display: true, text: 'y', color: '#94a3b8' } }
+      }
+    }
+  });
+
+  const ctx2 = document.getElementById('errorChart').getContext('2d');
+  errorChart = new Chart(ctx2, {
+    type: 'line',
+    data: { datasets: [] },
+    options: {
+      animation: false, responsive: true,
+      plugins: { legend: { labels: { color: '#94a3b8' } }, title: { display: true, text: 'Absolute Error vs x', color: '#f8fafc', font: { size: 13, weight: 'bold' } } },
+      scales: {
+        x: { type: 'linear', ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' }, title: { display: true, text: 'x', color: '#94a3b8' } },
+        y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' }, title: { display: true, text: 'Error', color: '#94a3b8' } }
+      }
+    }
+  });
+
+  const ctx3 = document.getElementById('hErrorChart').getContext('2d');
+  hErrorChart = new Chart(ctx3, {
+    type: 'line',
+    data: { datasets: [] },
+    options: {
+      animation: false, responsive: true,
+      plugins: { legend: { labels: { color: '#94a3b8' } }, title: { display: true, text: 'Final Error vs Step Size h', color: '#f8fafc', font: { size: 13, weight: 'bold' } } },
+      scales: {
+        x: { type: 'linear', reverse: true, ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' }, title: { display: true, text: 'h (smaller is better →)', color: '#94a3b8' } },
+        y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' }, title: { display: true, text: 'Error at x_end', color: '#94a3b8' } }
+      }
+    }
+  });
+}
+
+// ── Update ────────────────────────────────────────────────────
+function update() {
+  const eulerPts = eulerSteps(h, xEnd, y0);
+  const heunPts  = heunSteps(h, xEnd, y0);
+  const exactPts = exactCurve(xEnd, y0);
+
+  // ── Main chart
+  const datasets = [];
+  datasets.push({
+    label: 'Exact Solution',
+    data: exactPts.map(p => ({ x: p.x, y: p.y })),
+    borderColor: '#0ea5e9', borderWidth: 2.5, pointRadius: 0,
+    tension: 0.3, fill: false
+  });
+  if (method === 'euler' || method === 'both') {
+    datasets.push({
+      label: 'Euler',
+      data: eulerPts.map(p => ({ x: p.x, y: p.y })),
+      borderColor: '#fb923c', borderWidth: 2, pointRadius: 5,
+      pointBackgroundColor: '#fb923c', tension: 0, fill: false
+    });
+  }
+  if (method === 'heun' || method === 'both') {
+    datasets.push({
+      label: 'Heun (Modified Euler)',
+      data: heunPts.map(p => ({ x: p.x, y: p.y })),
+      borderColor: '#2dd4bf', borderWidth: 2, pointRadius: 5,
+      pointBackgroundColor: '#2dd4bf', tension: 0, fill: false
+    });
+  }
+  mainChart.data.datasets = datasets;
+  mainChart.update();
+
+  // ── Table
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = '';
+  eulerPts.forEach((pt, i) => {
+    const ex = exact(pt.x, y0);
+    const err = Math.abs(pt.y - ex);
+    const tr = document.createElement('tr');
+    if (i === eulerPts.length - 1) tr.classList.add('highlight-row');
+    const errClass = err < 0.05 ? 'error-low' : 'error-col';
+    tr.innerHTML = `
+      <td>${i}</td>
+      <td>${pt.x.toFixed(3)}</td>
+      <td>${pt.y.toFixed(4)}</td>
+      <td>${(pt.slope != null ? pt.slope.toFixed(4) : (pt.x + pt.y).toFixed(4))}</td>
+      <td>${ex.toFixed(4)}</td>
+      <td class="${errClass}">${err.toFixed(4)}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  // ── Error chart
+  const errorData = eulerPts.map(p => ({ x: p.x, y: Math.abs(p.y - exact(p.x, y0)) }));
+  const heunErrorData = heunPts.map(p => ({ x: p.x, y: Math.abs(p.y - exact(p.x, y0)) }));
+  const errDatasets = [];
+  if (method === 'euler' || method === 'both')
+    errDatasets.push({ label:'Euler Error', data: errorData, borderColor:'#fb923c', borderWidth:2, pointRadius:4, tension:0, fill:false });
+  if (method === 'heun' || method === 'both')
+    errDatasets.push({ label:'Heun Error', data: heunErrorData, borderColor:'#2dd4bf', borderWidth:2, pointRadius:4, tension:0, fill:false });
+  errorChart.data.datasets = errDatasets;
+  errorChart.update();
+
+  // ── h vs error chart
+  const hVals = [];
+  for (let hh = 0.5; hh >= 0.02; hh -= 0.02) hVals.push(Math.round(hh * 100) / 100);
+  const eulerHErr = hVals.map(hh => {
+    const pts = eulerSteps(hh, xEnd, y0);
+    const last = pts[pts.length - 1];
+    return { x: hh, y: Math.abs(last.y - exact(last.x, y0)) };
+  });
+  const heunHErr = hVals.map(hh => {
+    const pts = heunSteps(hh, xEnd, y0);
+    const last = pts[pts.length - 1];
+    return { x: hh, y: Math.abs(last.y - exact(last.x, y0)) };
+  });
+  hErrorChart.data.datasets = [
+    { label:'Euler Error', data: eulerHErr, borderColor:'#fb923c', borderWidth:2, pointRadius:3, tension:0.2, fill:false },
+    { label:'Heun Error',  data: heunHErr,  borderColor:'#2dd4bf', borderWidth:2, pointRadius:3, tension:0.2, fill:false },
+  ];
+  // Mark current h
+  hErrorChart.data.datasets.push({
+    label:`Current h = ${h}`,
+    data: [{ x: h, y: Math.abs(eulerPts[eulerPts.length-1].y - exact(xEnd, y0)) }],
+    borderColor:'#f472b6', backgroundColor:'#f472b6', pointRadius:10, pointHoverRadius:12,
+    showLine: false
+  });
+  hErrorChart.update();
+
+  // ── Stats
+  const lastEuler = eulerPts[eulerPts.length - 1];
+  const lastHeun  = heunPts[heunPts.length - 1];
+  const ex        = exact(xEnd, y0);
+  const eulerErr  = Math.abs(lastEuler.y - ex);
+  const heunErr   = Math.abs(lastHeun.y - ex);
+  const showErr   = (method === 'heun') ? heunErr : eulerErr;
+  const showY     = (method === 'heun') ? lastHeun.y : lastEuler.y;
+
+  document.getElementById('statEuler').textContent  = showY.toFixed(4);
+  document.getElementById('statActual').textContent = ex.toFixed(4);
+  document.getElementById('statError').textContent  = showErr.toFixed(4);
+  document.getElementById('statSteps').textContent  = eulerPts.length - 1;
+
+  const pct = Math.min(100, (showErr / ex) * 100);
+  document.getElementById('errorBar').style.width = pct + '%';
+  document.getElementById('pctLabel').textContent = pct.toFixed(1) + '% error';
+
+  // ── Insight
+  let insight = '';
+  if (h > 0.3) insight = `<strong>Large h = ${h}:</strong> Big steps = big errors. The straight-line tangent drifts far from the curve.`;
+  else if (h > 0.15) insight = `<strong>Medium h = ${h}:</strong> Reasonable accuracy. This is the textbook example range.`;
+  else if (h > 0.07) insight = `<strong>Small h = ${h}:</strong> Much more accurate! More slope-checks means less drift.`;
+  else insight = `<strong>Very small h = ${h}:</strong> Near-perfect! Almost ${eulerPts.length - 1} tiny steps. Computation cost is high but error is tiny.`;
+  if (method === 'heun') insight += ` <strong>Heun</strong> averages two slopes per step — dramatically better than basic Euler at the same h!`;
+  document.getElementById('insightBox').innerHTML = insight;
+
+  // ── Walkthrough
+  buildWalkthrough(eulerPts);
+}
+
+// ── Walkthrough ───────────────────────────────────────────────
+let wtData = [];
+function buildWalkthrough(pts) {
+  wtData = pts.slice(0, Math.min(pts.length, 6));
+  renderWalkthrough();
+}
+
+function renderWalkthrough() {
+  const dotsEl = document.getElementById('stepDots');
+  dotsEl.innerHTML = '';
+  wtData.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'step-dot' + (i < wtStep ? ' done' : i === wtStep ? ' active' : '');
+    d.textContent = i;
+    d.onclick = () => { wtStep = i; renderWalkthrough(); };
+    dotsEl.appendChild(d);
+  });
+
+  const pt = wtData[wtStep];
+  if (!pt) return;
+  const ex = exact(pt.x, y0);
+  const err = Math.abs(pt.y - ex);
+  const nextPt = wtData[wtStep + 1];
+  const slope = f(pt.x, pt.y);
+
+  let html = '';
+  if (wtStep === 0) {
+    html = `
+      <div class="step-header">Step 0: Starting Point</div>
+      <div class="step-body">We begin at the known initial condition.</div>
+      <div class="step-eq">x₀ = 0 &nbsp;·&nbsp; y₀ = ${y0.toFixed(2)}</div>
+      <div class="step-body">From here, we'll use the ODE to estimate the next y value without solving the equation directly.</div>`;
+  } else {
+    const prevPt = wtData[wtStep - 1];
+    const prevSlope = f(prevPt.x, prevPt.y);
+    html = `
+      <div class="step-header">Step ${wtStep}: x = ${prevPt.x.toFixed(3)} → ${pt.x.toFixed(3)}</div>
+      <div class="step-body">At the previous point, we compute the slope:</div>
+      <div class="step-eq">f(${prevPt.x.toFixed(3)}, ${prevPt.y.toFixed(4)}) = ${prevPt.x.toFixed(3)} + ${prevPt.y.toFixed(4)} = <span style="color:var(--teal2)">${prevSlope.toFixed(4)}</span></div>
+      <div class="step-body">Then step forward by h = ${h}:</div>
+      <div class="step-eq">y = ${prevPt.y.toFixed(4)} + ${h} × ${prevSlope.toFixed(4)} = <span style="color:var(--orange)">${pt.y.toFixed(4)}</span></div>
+      <div class="step-body">Exact value at x = ${pt.x.toFixed(3)}: <strong style="color:var(--mint)">${ex.toFixed(4)}</strong> &nbsp;·&nbsp; Error: <span style="color:${err > 0.1 ? 'var(--orange)' : 'var(--mint)'}">${err.toFixed(4)}</span></div>`;
+  }
+  if (nextPt) {
+    const ns = f(pt.x, pt.y);
+    html += `<div class="step-body" style="margin-top:0.6rem;color:var(--muted)">Next: slope at (${pt.x.toFixed(3)}, ${pt.y.toFixed(4)}) = ${ns.toFixed(4)} → y ≈ ${nextPt.y.toFixed(4)}</div>`;
+  }
+  document.getElementById('stepContent').innerHTML = html;
+}
+
+function nextStep() { if (wtStep < wtData.length - 1) { wtStep++; renderWalkthrough(); } }
+function prevStep() { if (wtStep > 0) { wtStep--; renderWalkthrough(); } }
+
+// ── Tabs ──────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-bar button').forEach(btn => btn.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+  if (name === 'error') { errorChart.resize(); hErrorChart.resize(); }
+}
+
+function setMethod(m) {
+  method = m;
+  document.querySelectorAll('.method-toggle button').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn' + m.charAt(0).toUpperCase() + m.slice(1)).classList.add('active');
+  update();
+}
+
+// ── Sliders ───────────────────────────────────────────────────
+document.getElementById('hSlider').addEventListener('input', e => {
+  h = parseFloat(e.target.value);
+  document.getElementById('hVal').textContent = h.toFixed(2);
+  update();
+});
+document.getElementById('xEndSlider').addEventListener('input', e => {
+  xEnd = parseFloat(e.target.value);
+  document.getElementById('xEndVal').textContent = xEnd.toFixed(1);
+  update();
+});
+document.getElementById('y0Slider').addEventListener('input', e => {
+  y0 = parseFloat(e.target.value);
+  document.getElementById('y0Val').textContent = y0.toFixed(1);
+  update();
+});
+
+// ── Boot ──────────────────────────────────────────────────────
+initCharts();
+update();
+</script>
+</body>
+</html>
